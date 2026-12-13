@@ -9,6 +9,7 @@ enum Defaults {
     static let lpFinish = "lpFinish"
     static let lpRepeat = "lpRepeat"
     static let lpShelf = "lpShelf"
+    static let lpHidden = "lpHidden"
 }
 
 let log = Logger(subsystem: "local.lpdeck", category: "app")

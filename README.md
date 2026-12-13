@@ -14,6 +14,7 @@ Pick a record from the shelf, watch it land on the platter, and the needle follo
 - A lyrics panel that finds lyrics by itself, a search window for picking the right ones, and an editor for your own words and timing
 - Your own pictures on any record's label and vinyl
 - Hide the shelf with the playlist key on the deck (or press P)
+- Hide the whole turntable to see your desktop, from the menu bar or with ⌃⌥L; the music keeps playing
 
 ## Requirements
 
@@ -44,6 +45,7 @@ Click the scene first.
 | ← → | Previous or next song |
 | L | Show or hide lyrics |
 | P | Show or hide the playlist shelf |
+| ⌃⌥L (anywhere) | Hide the turntable to see your desktop, and bring it back |
 
 ## Privacy
 

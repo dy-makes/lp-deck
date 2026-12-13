@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import MusicCore
 import SwiftUI
 
@@ -11,6 +12,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private var lpPanel: NSPanel?
     /// Editor windows by title; while any is open the app is regular so it can take the keyboard.
     private var windows: [String: NSWindow] = [:]
+    private var hotKey: EventHotKeyRef?
+    /// Hidden shows the desktop again; music and the playlist queue keep going.
+    private var hidden = UserDefaults.standard.bool(forKey: Defaults.lpHidden) {
+        didSet { UserDefaults.standard.set(hidden, forKey: Defaults.lpHidden) }
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         installStatusItem()
@@ -26,11 +32,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         lpModel.editLyrics = { [weak self] in self?.showLyricsEditor() }
         lpModel.findLyrics = { [weak self] in self?.showLyricsSearch() }
         installEditMenu()
+        installHotKey()
         showLP()
         log.info("LP Deck started")
     }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        if item.action == #selector(toggleShown) {
+            item.title = hidden ? "Show Turntable" : "Hide Turntable"
+            return true
+        }
         if item.action == #selector(pickFinish(_:)) {
             item.state = item.representedObject as? String == lpModel.finish.rawValue ? .on : .off
             return true
@@ -101,6 +112,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         item.button?.image = AppIcon.menuBar
         item.button?.image?.accessibilityDescription = "LP Deck"
         let menu = NSMenu()
+        let shown = NSMenuItem(title: "Hide Turntable", action: #selector(toggleShown), keyEquivalent: "l")
+        shown.keyEquivalentModifierMask = [.control, .option]
+        shown.target = self
+        menu.addItem(shown)
+        menu.addItem(.separator())
         let colors = NSMenu()
         for finish in DeckFinish.allCases {
             let option = NSMenuItem(title: finish.title, action: #selector(pickFinish(_:)), keyEquivalent: "")
@@ -153,7 +169,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         panel.contentView = host
         panel.setFrame(screen.frame, display: true)
         // Behind other desktop-level widgets (sticky notes).
-        panel.orderBack(nil)
+        if !hidden { panel.orderBack(nil) }
         lpPanel = panel
         lpModel.active = true
         lpModel.start()
@@ -172,6 +188,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         default: return false
         }
         return true
+    }
+
+    /// Fades the scene out to show the desktop, or back in.
+    @objc private func toggleShown() {
+        hidden.toggle()
+        guard let panel = lpPanel else { return }
+        if hidden {
+            NSAnimationContext.runAnimationGroup({ $0.duration = 0.35; panel.animator().alphaValue = 0 }) { [weak self] in
+                MainActor.assumeIsolated { if self?.hidden == true { panel.orderOut(nil) } }
+            }
+        } else {
+            panel.alphaValue = 0
+            panel.orderBack(nil)
+            NSAnimationContext.runAnimationGroup { $0.duration = 0.35; panel.animator().alphaValue = 1 }
+        }
+    }
+
+    /// ⌃⌥L from any app. A Carbon hot key needs no Accessibility permission.
+    private func installHotKey() {
+        var pressed = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+        InstallEventHandler(GetApplicationEventTarget(), { _, _, context in
+            guard let context else { return noErr }
+            let me = Unmanaged<AppDelegate>.fromOpaque(context).takeUnretainedValue()
+            MainActor.assumeIsolated { me.toggleShown() }
+            return noErr
+        }, 1, &pressed, Unmanaged.passUnretained(self).toOpaque(), nil)
+        RegisterEventHotKey(UInt32(kVK_ANSI_L), UInt32(controlKey | optionKey),
+                            EventHotKeyID(signature: 0x4C50_444B, id: 1), GetApplicationEventTarget(), 0, &hotKey)
     }
 
     @objc private func screensChanged() {
