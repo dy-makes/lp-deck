@@ -9,8 +9,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private var keyMonitor: Any?
     private lazy var lpModel = LPModel(app: model)
     private var lpPanel: NSPanel?
-    private var lyricsWindow: NSWindow?
-    private var recordWindow: NSWindow?
+    /// Editor windows by title; while any is open the app is regular so it can take the keyboard.
+    private var windows: [String: NSWindow] = [:]
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         installStatusItem()
@@ -24,6 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             name: NSApplication.didChangeScreenParametersNotification, object: nil
         )
         lpModel.editLyrics = { [weak self] in self?.showLyricsEditor() }
+        lpModel.findLyrics = { [weak self] in self?.showLyricsSearch() }
         installEditMenu()
         showLP()
         log.info("LP Deck started")
@@ -35,7 +36,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             return true
         }
         if item.action == #selector(showRecordEditor) { return lpModel.current != nil }
-        return item.action != #selector(showLyricsEditor) || (lpModel.current.map { MusicID.isValid($0.id) } ?? false)
+        if item.action == #selector(showLyricsEditor) || item.action == #selector(showLyricsSearch) {
+            return lpModel.current.map { MusicID.isValid($0.id) } ?? false
+        }
+        return true
     }
 
     /// Menu-bar apps have no Edit menu, and without one ⌘V and friends do nothing.
@@ -57,49 +61,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     @objc private func showLyricsEditor() {
         guard let track = lpModel.current, MusicID.isValid(track.id) else { return }
-        lyricsWindow?.close()
-        let editor = LyricsEditor(model: lpModel, track: track) { [weak self] in self?.lyricsWindow?.close() }
-        let window = NSWindow(contentViewController: NSHostingController(rootView: editor))
-        window.title = "Lyrics"
-        window.styleMask = [.titled, .closable]
-        window.isReleasedWhenClosed = false
-        window.center()
-        lyricsWindow = window
-        // A menu-bar app may not take the keyboard from others, so it is a regular app while typing.
-        NSApp.setActivationPolicy(.regular)
-        NotificationCenter.default.addObserver(self, selector: #selector(lyricsWindowClosed), name: NSWindow.willCloseNotification, object: window)
-        window.makeKeyAndOrderFront(nil)
-        DispatchQueue.main.async { NSApp.activate(ignoringOtherApps: true) }
+        open("Lyrics", LyricsEditor(model: lpModel, track: track) { [weak self] in self?.windows["Lyrics"]?.close() })
+    }
+
+    @objc private func showLyricsSearch() {
+        guard let track = lpModel.current, MusicID.isValid(track.id) else { return }
+        open("Find Lyrics", LyricsSearch(model: lpModel, track: track) { [weak self] in self?.windows["Find Lyrics"]?.close() })
     }
 
     @objc private func showRecordEditor() {
         guard let track = lpModel.current else { return }
-        recordWindow?.close()
-        let editor = RecordEditor(model: lpModel, track: track) { [weak self] in self?.recordWindow?.close() }
-        let window = NSWindow(contentViewController: NSHostingController(rootView: editor))
-        window.title = "Record Design"
+        open("Record Design", RecordEditor(model: lpModel, track: track) { [weak self] in self?.windows["Record Design"]?.close() })
+    }
+
+    private func open(_ title: String, _ view: some View) {
+        windows[title]?.close()
+        let window = NSWindow(contentViewController: NSHostingController(rootView: view))
+        window.title = title
         window.styleMask = [.titled, .closable]
         window.isReleasedWhenClosed = false
         window.center()
-        recordWindow = window
+        windows[title] = window
+        // A menu-bar app may not take the keyboard from others, so it is a regular app while typing.
         NSApp.setActivationPolicy(.regular)
-        NotificationCenter.default.addObserver(self, selector: #selector(recordWindowClosed), name: NSWindow.willCloseNotification, object: window)
+        NotificationCenter.default.addObserver(self, selector: #selector(windowClosed), name: NSWindow.willCloseNotification, object: window)
         window.makeKeyAndOrderFront(nil)
         DispatchQueue.main.async { NSApp.activate(ignoringOtherApps: true) }
     }
 
-    @objc private func recordWindowClosed(_ note: Notification) {
-        guard (note.object as? NSWindow) === recordWindow else { return }
-        NotificationCenter.default.removeObserver(self, name: NSWindow.willCloseNotification, object: recordWindow)
-        recordWindow = nil
-        if lyricsWindow == nil { NSApp.setActivationPolicy(.accessory) }
-    }
-
-    @objc private func lyricsWindowClosed(_ note: Notification) {
-        guard (note.object as? NSWindow) === lyricsWindow else { return }
-        NotificationCenter.default.removeObserver(self, name: NSWindow.willCloseNotification, object: lyricsWindow)
-        lyricsWindow = nil
-        if recordWindow == nil { NSApp.setActivationPolicy(.accessory) }
+    @objc private func windowClosed(_ note: Notification) {
+        guard let window = note.object as? NSWindow, let title = windows.first(where: { $0.value === window })?.key else { return }
+        NotificationCenter.default.removeObserver(self, name: NSWindow.willCloseNotification, object: window)
+        windows[title] = nil
+        if windows.isEmpty { NSApp.setActivationPolicy(.accessory) }
     }
 
     private func installStatusItem() {
@@ -120,6 +114,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let edit = NSMenuItem(title: "Edit Lyrics…", action: #selector(showLyricsEditor), keyEquivalent: "e")
         edit.target = self
         menu.addItem(edit)
+        let find = NSMenuItem(title: "Find Lyrics…", action: #selector(showLyricsSearch), keyEquivalent: "f")
+        find.target = self
+        menu.addItem(find)
         let design = NSMenuItem(title: "Edit Record Design…", action: #selector(showRecordEditor), keyEquivalent: "d")
         design.target = self
         menu.addItem(design)

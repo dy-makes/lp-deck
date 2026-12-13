@@ -128,7 +128,41 @@ enum LyricsService {
         }
         // Artists are often filed in the other alphabet (프라이머리 / Primary).
         let others = try await search(["track_name": short]).filter { key($0.trackName ?? "") == key(title) && plausible($0.artistName ?? "", artist) }
-        return take(near(others, maxGuessGap), .guess) ?? best
+        if let found = take(near(others, maxGuessGap), .guess) { return found }
+        // Or filed under an English title with this one in brackets: "Ring Back Tone (통화연결음)".
+        let bracketed = try await search(["q": short]).filter { names(of: $0.trackName ?? "").contains(key(title)) }
+        return take(near(bracketed, maxGuessGap), .guess) ?? best
+    }
+
+    /// A title and what its brackets hold, compared the same way as `key`.
+    private static func names(of title: String) -> Set<String> {
+        var all: Set<String> = [key(title)]
+        for match in title.matches(of: #/[\(\[]([^\)\]]+)[\)\]]/#) { all.insert(letters(String(match.1))) }
+        return all.subtracting([""])
+    }
+
+    /// One search result, for picking lyrics by hand.
+    struct Candidate: Identifiable {
+        let id = UUID()
+        let title: String
+        let artist: String
+        let duration: Double
+        let lyrics: Lyrics?
+    }
+
+    /// Everything the site has for `query`, synced lyrics first; nearest to `duration` first within each.
+    static func candidates(_ query: String, duration: Double) async throws -> [Candidate] {
+        try await search(["q": query]).compactMap { entry -> Candidate? in
+            let synced = entry.syncedLyrics ?? "", plain = entry.plainLyrics ?? ""
+            let text = synced.isEmpty ? plain : synced
+            guard !text.isEmpty else { return nil }
+            return Candidate(title: entry.trackName ?? "", artist: entry.artistName ?? "", duration: entry.duration ?? 0,
+                             lyrics: Lyrics(lines: read(text), origin: .own))
+        }
+        .sorted {
+            let (a, b) = ($0.lyrics?.timed == true, $1.lyrics?.timed == true)
+            return a != b ? a : abs($0.duration - duration) < abs($1.duration - duration)
+        }
     }
 
     /// Two names in the same alphabet that share nothing are different artists.
@@ -246,7 +280,15 @@ struct LyricsPanel: View {
     @ViewBuilder
     private var footer: some View {
         switch model.lyrics {
-        case .missing: button("Add Lyrics") { model.editLyrics?() }
+        case .missing:
+            HStack(spacing: 8) {
+                button("Find Lyrics") { model.findLyrics?() }
+                button("Type Them In") { model.editLyrics?() }
+            }
+        case .found(let lyrics) where lyrics.origin != .own:
+            // Downloaded lyrics can belong to another song of the same name.
+            Button("Wrong lyrics? Find others") { model.findLyrics?() }
+                .buttonStyle(.plain).font(.system(size: 12)).foregroundStyle(.white.opacity(0.45))
         case .failed: button("Try Again") { Task { await model.loadLyrics() } }
         default: EmptyView()
         }

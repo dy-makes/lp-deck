@@ -361,6 +361,8 @@ final class LPModel: ObservableObject {
 
     /// Opens the lyrics editor window.
     var editLyrics: (() -> Void)?
+    /// Opens the window for picking lyrics from search results.
+    var findLyrics: (() -> Void)?
 
     /// Saves the user's own lyrics; they win over downloaded ones.
     func saveLyrics(_ lines: [LyricLine], id: String) throws {

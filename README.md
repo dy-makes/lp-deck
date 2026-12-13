@@ -11,7 +11,7 @@ Pick a record from the shelf, watch it land on the platter, and the needle follo
 - A record shelf for each playlist: click a sleeve to play it
 - A tonearm that follows the song: drag it to seek, lift it to stop
 - Shuffle, repeat, and a Silver or Black turntable
-- A lyrics panel, with an editor for your own lyrics and timing
+- A lyrics panel that finds lyrics by itself, a search window for picking the right ones, and an editor for your own words and timing
 - Your own pictures on any record's label and vinyl
 - Hide the shelf with the playlist key on the deck (or press P)
 
