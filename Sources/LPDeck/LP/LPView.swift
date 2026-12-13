@@ -1067,49 +1067,43 @@ enum LPSnapshot {
 
     /// Made-up records with drawn sleeves, for the README picture.
     private static func showcase(_ model: LPModel, _ app: AppModel) {
-        model.playlists = ["Late Night", "Sunday Morning", "Road Trip", "Jazz Corner", "Focus", "Rainy Days"]
+        model.playlists = ["Chill Vibes", "Late Night Drive", "Lo-fi Beats", "Coffee Shop", "Throwbacks", "Workout Mix", "Rainy Day"]
             .enumerated().map { Playlist(id: "\($0.offset)", name: $0.element) }
-        model.playlist = model.playlists[0]
+        model.playlist = model.playlists[1]
         let titles = ["Neon Harbor", "Slow Orbit", "Paper Moons", "Golden Hour", "Velvet Static", "Night Bus",
                       "Glass Garden", "Low Tide", "Polaroid Summer", "Blue Hallway", "Echo Park", "Soft Machines",
                       "Afterglow", "City Rain", "Northern Line", "Cassette Heart", "Sunday Drive", "Wild Honey",
                       "Pale Fire", "Room 204", "Weekend Radio", "Lemon Light", "Quiet Storm", "Starlit Diner"]
         let artists = ["The Midnight Tapes", "Mira Sol", "Low Lanterns", "June & the Waves", "Kite Club", "Ola Bloom"]
         model.tracks = titles.enumerated().map { Track(id: "\($0.offset)", title: $0.element, artist: artists[$0.offset % artists.count]) }
-        let palettes: [[NSColor]] = [
-            [#colorLiteral(red: 0.98, green: 0.45, blue: 0.3, alpha: 1), #colorLiteral(red: 0.99, green: 0.8, blue: 0.4, alpha: 1), #colorLiteral(red: 0.2, green: 0.1, blue: 0.3, alpha: 1)],
-            [#colorLiteral(red: 0.1, green: 0.2, blue: 0.4, alpha: 1), #colorLiteral(red: 0.4, green: 0.75, blue: 0.9, alpha: 1), #colorLiteral(red: 0.95, green: 0.95, blue: 0.9, alpha: 1)],
-            [#colorLiteral(red: 0.93, green: 0.9, blue: 0.82, alpha: 1), #colorLiteral(red: 0.85, green: 0.25, blue: 0.2, alpha: 1), #colorLiteral(red: 0.1, green: 0.1, blue: 0.1, alpha: 1)],
-            [#colorLiteral(red: 0.2, green: 0.45, blue: 0.35, alpha: 1), #colorLiteral(red: 0.95, green: 0.75, blue: 0.5, alpha: 1), #colorLiteral(red: 0.98, green: 0.93, blue: 0.85, alpha: 1)],
-            [#colorLiteral(red: 0.55, green: 0.3, blue: 0.75, alpha: 1), #colorLiteral(red: 1, green: 0.55, blue: 0.7, alpha: 1), #colorLiteral(red: 0.15, green: 0.1, blue: 0.25, alpha: 1)],
-            [#colorLiteral(red: 0.95, green: 0.8, blue: 0.2, alpha: 1), #colorLiteral(red: 0.15, green: 0.15, blue: 0.2, alpha: 1), #colorLiteral(red: 0.9, green: 0.4, blue: 0.2, alpha: 1)],
-            [#colorLiteral(red: 0.75, green: 0.88, blue: 0.85, alpha: 1), #colorLiteral(red: 0.2, green: 0.5, blue: 0.55, alpha: 1), #colorLiteral(red: 0.98, green: 0.6, blue: 0.45, alpha: 1)],
+        // Dark sleeves: black, charcoal and navy, with one fine pale motif each.
+        let grounds: [(NSColor, NSColor)] = [
+            (NSColor(red: 0.08, green: 0.14, blue: 0.36, alpha: 1), NSColor(red: 0.02, green: 0.03, blue: 0.1, alpha: 1)),
+            (NSColor(white: 0.07, alpha: 1), NSColor(white: 0.13, alpha: 1)),
+            (NSColor(white: 0.16, alpha: 1), NSColor(white: 0.06, alpha: 1)),
+            (NSColor(red: 0.09, green: 0.12, blue: 0.24, alpha: 1), NSColor(red: 0.04, green: 0.05, blue: 0.1, alpha: 1)),
         ]
         func sleeve(_ i: Int) -> NSImage {
-            let c = palettes[(i * 3) % palettes.count]
+            let g = grounds[i % grounds.count]
+            let ink = NSColor(white: 0.85, alpha: i % 3 == 0 ? 0.75 : 0.45)
             return NSImage(size: NSSize(width: 300, height: 300), flipped: false) { r in
-                c[0].setFill(); r.fill()
+                NSGradient(starting: g.0, ending: g.1)?.draw(in: r, angle: -60)
+                ink.setStroke()
                 switch i % 5 {
-                case 0:  // sun over the sea
-                    c[1].setFill(); NSBezierPath(ovalIn: NSRect(x: 75, y: 110, width: 150, height: 150)).fill()
-                    c[2].setFill(); for k in 0..<6 { NSRect(x: 0, y: k * 18, width: 300, height: 9 + k).fill() }
-                case 1:  // rings
-                    for k in (0..<6).reversed() {
-                        (k % 2 == 0 ? c[1] : c[2]).setFill()
-                        let d = CGFloat(40 + k * 42); NSBezierPath(ovalIn: NSRect(x: 150 - d / 2, y: 150 - d / 2, width: d, height: d)).fill()
+                case 0:  // fine rings, like grooves
+                    for k in 0..<5 {
+                        let d = CGFloat(60 + k * 34)
+                        let ring = NSBezierPath(ovalIn: NSRect(x: 150 - d / 2, y: 150 - d / 2, width: d, height: d)); ring.lineWidth = 1.2; ring.stroke()
                     }
-                case 2:  // stripes
-                    for k in 0..<10 { (k % 2 == 0 ? c[1] : c[2]).setFill(); NSRect(x: CGFloat(k) * 30, y: 0, width: 15, height: 300).fill() }
-                    c[0].setFill(); NSBezierPath(ovalIn: NSRect(x: 90, y: 90, width: 120, height: 120)).fill()
-                case 3:  // split
-                    let path = NSBezierPath(); path.move(to: .zero); path.line(to: NSPoint(x: 300, y: 0)); path.line(to: NSPoint(x: 300, y: 300)); path.close()
-                    c[1].setFill(); path.fill()
-                    c[2].setFill(); NSRect(x: 40, y: 40, width: 60, height: 60).fill()
-                default:  // dots
-                    for x in 0..<5 { for y in 0..<5 {
-                        ((x + y) % 2 == 0 ? c[1] : c[2]).setFill()
-                        NSBezierPath(ovalIn: NSRect(x: 20 + x * 56, y: 20 + y * 56, width: 40, height: 40)).fill()
-                    } }
+                case 1:  // one circle and a horizon
+                    let sun = NSBezierPath(ovalIn: NSRect(x: 110, y: 130, width: 80, height: 80)); sun.lineWidth = 1.5; sun.stroke()
+                    ink.setFill(); NSRect(x: 40, y: 110, width: 220, height: 1.5).fill()
+                case 2:  // thin vertical lines
+                    ink.setFill(); for k in 0..<9 { NSRect(x: 70 + CGFloat(k) * 20, y: 70, width: 1, height: 160).fill() }
+                case 3:  // a small filled dot off centre
+                    ink.setFill(); NSBezierPath(ovalIn: NSRect(x: 200, y: 200, width: 34, height: 34)).fill()
+                default:  // a square outline
+                    let box = NSBezierPath(rect: NSRect(x: 95, y: 95, width: 110, height: 110)); box.lineWidth = 1.2; box.stroke()
                 }
                 return true
             }
