@@ -248,12 +248,15 @@ enum LyricsService {
 
 struct LyricsPanel: View {
     @ObservedObject var model: LPModel
+    @State private var hovering = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             content
             footer
         }
+        .contentShape(Rectangle())
+        .onHover { inside in withAnimation(.easeOut(duration: 0.2)) { hovering = inside } }
     }
 
     @ViewBuilder
@@ -289,6 +292,9 @@ struct LyricsPanel: View {
             // Downloaded lyrics can belong to another song of the same name.
             Button("Wrong lyrics? Find others") { model.findLyrics?() }
                 .buttonStyle(.plain).font(.system(size: 12)).foregroundStyle(.white.opacity(0.45))
+                // Only while the pointer is over the lyrics, so it never sits under the words.
+                .opacity(hovering ? 1 : 0)
+                .allowsHitTesting(hovering)
         case .failed: button("Try Again") { Task { await model.loadLyrics() } }
         default: EmptyView()
         }
