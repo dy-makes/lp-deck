@@ -1065,6 +1065,66 @@ enum LPSnapshot {
         }
     }
 
+    /// Made-up records with drawn sleeves, for the README picture.
+    private static func showcase(_ model: LPModel, _ app: AppModel) {
+        model.playlists = ["Late Night", "Sunday Morning", "Road Trip", "Jazz Corner", "Focus", "Rainy Days"]
+            .enumerated().map { Playlist(id: "\($0.offset)", name: $0.element) }
+        model.playlist = model.playlists[0]
+        let titles = ["Neon Harbor", "Slow Orbit", "Paper Moons", "Golden Hour", "Velvet Static", "Night Bus",
+                      "Glass Garden", "Low Tide", "Polaroid Summer", "Blue Hallway", "Echo Park", "Soft Machines",
+                      "Afterglow", "City Rain", "Northern Line", "Cassette Heart", "Sunday Drive", "Wild Honey",
+                      "Pale Fire", "Room 204", "Weekend Radio", "Lemon Light", "Quiet Storm", "Starlit Diner"]
+        let artists = ["The Midnight Tapes", "Mira Sol", "Low Lanterns", "June & the Waves", "Kite Club", "Ola Bloom"]
+        model.tracks = titles.enumerated().map { Track(id: "\($0.offset)", title: $0.element, artist: artists[$0.offset % artists.count]) }
+        let palettes: [[NSColor]] = [
+            [#colorLiteral(red: 0.98, green: 0.45, blue: 0.3, alpha: 1), #colorLiteral(red: 0.99, green: 0.8, blue: 0.4, alpha: 1), #colorLiteral(red: 0.2, green: 0.1, blue: 0.3, alpha: 1)],
+            [#colorLiteral(red: 0.1, green: 0.2, blue: 0.4, alpha: 1), #colorLiteral(red: 0.4, green: 0.75, blue: 0.9, alpha: 1), #colorLiteral(red: 0.95, green: 0.95, blue: 0.9, alpha: 1)],
+            [#colorLiteral(red: 0.93, green: 0.9, blue: 0.82, alpha: 1), #colorLiteral(red: 0.85, green: 0.25, blue: 0.2, alpha: 1), #colorLiteral(red: 0.1, green: 0.1, blue: 0.1, alpha: 1)],
+            [#colorLiteral(red: 0.2, green: 0.45, blue: 0.35, alpha: 1), #colorLiteral(red: 0.95, green: 0.75, blue: 0.5, alpha: 1), #colorLiteral(red: 0.98, green: 0.93, blue: 0.85, alpha: 1)],
+            [#colorLiteral(red: 0.55, green: 0.3, blue: 0.75, alpha: 1), #colorLiteral(red: 1, green: 0.55, blue: 0.7, alpha: 1), #colorLiteral(red: 0.15, green: 0.1, blue: 0.25, alpha: 1)],
+            [#colorLiteral(red: 0.95, green: 0.8, blue: 0.2, alpha: 1), #colorLiteral(red: 0.15, green: 0.15, blue: 0.2, alpha: 1), #colorLiteral(red: 0.9, green: 0.4, blue: 0.2, alpha: 1)],
+            [#colorLiteral(red: 0.75, green: 0.88, blue: 0.85, alpha: 1), #colorLiteral(red: 0.2, green: 0.5, blue: 0.55, alpha: 1), #colorLiteral(red: 0.98, green: 0.6, blue: 0.45, alpha: 1)],
+        ]
+        func sleeve(_ i: Int) -> NSImage {
+            let c = palettes[(i * 3) % palettes.count]
+            return NSImage(size: NSSize(width: 300, height: 300), flipped: false) { r in
+                c[0].setFill(); r.fill()
+                switch i % 5 {
+                case 0:  // sun over the sea
+                    c[1].setFill(); NSBezierPath(ovalIn: NSRect(x: 75, y: 110, width: 150, height: 150)).fill()
+                    c[2].setFill(); for k in 0..<6 { NSRect(x: 0, y: k * 18, width: 300, height: 9 + k).fill() }
+                case 1:  // rings
+                    for k in (0..<6).reversed() {
+                        (k % 2 == 0 ? c[1] : c[2]).setFill()
+                        let d = CGFloat(40 + k * 42); NSBezierPath(ovalIn: NSRect(x: 150 - d / 2, y: 150 - d / 2, width: d, height: d)).fill()
+                    }
+                case 2:  // stripes
+                    for k in 0..<10 { (k % 2 == 0 ? c[1] : c[2]).setFill(); NSRect(x: CGFloat(k) * 30, y: 0, width: 15, height: 300).fill() }
+                    c[0].setFill(); NSBezierPath(ovalIn: NSRect(x: 90, y: 90, width: 120, height: 120)).fill()
+                case 3:  // split
+                    let path = NSBezierPath(); path.move(to: .zero); path.line(to: NSPoint(x: 300, y: 0)); path.line(to: NSPoint(x: 300, y: 300)); path.close()
+                    c[1].setFill(); path.fill()
+                    c[2].setFill(); NSRect(x: 40, y: 40, width: 60, height: 60).fill()
+                default:  // dots
+                    for x in 0..<5 { for y in 0..<5 {
+                        ((x + y) % 2 == 0 ? c[1] : c[2]).setFill()
+                        NSBezierPath(ovalIn: NSRect(x: 20 + x * 56, y: 20 + y * 56, width: 40, height: 40)).fill()
+                    } }
+                }
+                return true
+            }
+        }
+        model.covers = Dictionary(uniqueKeysWithValues: model.tracks.indices.map { ("\($0)", sleeve($0)) })
+        model.current = model.tracks[0]
+        model.currentCover = model.covers["0"]
+        app.previewStatus(NowPlaying(state: .playing, trackID: "0", title: titles[0], artist: artists[0], position: 71, duration: 228))
+        model.preview([
+            (52, "Streetlights hum a minor key"), (58, "The harbor's breathing slow"), (64, "You said we'd drive until the sea"),
+            (70, "Turns gold and lets us go"), (76, "So put the needle on the groove"), (82, "And leave the night undone"),
+            (88, "We're neon on the water"), (94, "Waiting for the sun"),
+        ].map { LyricLine(time: Double($0.0), text: $0.1) })
+    }
+
     static func write(to path: String) {
         let app = AppModel()
         let model = LPModel(app: app)
@@ -1091,6 +1151,7 @@ enum LPSnapshot {
         if let finish = ProcessInfo.processInfo.environment["LP_FINISH"].flatMap(DeckFinish.init(rawValue:)) { model.finish = finish }
         model.lyricsOn = ProcessInfo.processInfo.environment["LP_LYRICS"] != nil
         model.preview((0..<24).map { LyricLine(time: Double($0) * 10, text: "Sample lyric line \($0) goes here") })
+        if ProcessInfo.processInfo.environment["LP_SHOWCASE"] != nil { showcase(model, app) }
         model.backdrop = model.currentCover.flatMap { CoverCache.blurred($0) }
         if ProcessInfo.processInfo.environment["LP_ART"] != nil {
             func sample(_ a: NSColor, _ b: NSColor) -> NSImage {
